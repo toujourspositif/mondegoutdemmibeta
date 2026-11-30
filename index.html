@@ -271,6 +271,7 @@ input[type=range]{width:100%;accent-color:var(--blue);height:28px;margin:4px 0 0
 .c-item{background:var(--white);border:2px solid var(--ink);padding:6px 10px}
 .c-item.mine{background:#f2ffd6}
 .c-text{margin:0;overflow-wrap:anywhere;white-space:pre-wrap;font-size:.98rem}
+.c-author{font-size:.75rem;font-weight:700;border:2px solid var(--ink);background:var(--blue);color:var(--white);padding:0 6px;text-transform:uppercase}
 .c-note{font-size:.88rem;font-weight:700;margin:0}
 .c-form textarea{min-height:60px}
 .c-form .c-actions{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:8px}
@@ -1233,6 +1234,7 @@ async function loadNews(){
       var item = el("div", "c-item" + (own ? " mine" : ""));
       var top = el("div", "f-top");
       top.appendChild(el("span", "f-name", names[c.user_id] || "Anonyme"));
+      if(c.user_id === post.user_id) top.appendChild(el("span", "c-author", "auteur"));
       top.appendChild(el("span", "", fmtDate(c.created_at)));
       top.appendChild(el("span", "grow"));
       if(own){
@@ -1278,10 +1280,8 @@ async function loadNews(){
       p.appendChild(lb); p.appendChild(document.createTextNode(" pour commenter."));
       box.appendChild(p); return box;
     }
-    if(mine){ box.appendChild(el("p", "c-note", "Tu ne peux pas commenter ta propre actualité.")); return box; }
-
     var ta = el("textarea"); ta.maxLength = 500; ta.rows = 2;
-    ta.placeholder = "Ta réponse (500 caractères max)";
+    ta.placeholder = mine ? "Réponds à tes lecteurs (500 caractères max)" : "Ta réponse (500 caractères max)";
     ta.setAttribute("aria-label", "Écrire un commentaire");
     ta.value = commentDrafts[post.id] || "";
     var count = el("div", "count", ta.value.length + "/500");
@@ -1300,8 +1300,7 @@ async function loadNews(){
         var r = await sb.from("post_comments").insert({ post_id: post.id, text: text });
         if(r.error){
           var m = String(r.error.message || "");
-          say2(m.indexOf("own_post") > -1 ? "Tu ne peux pas commenter ta propre actualité."
-             : m.indexOf("too_fast") > -1 ? "Doucement : patiente quelques secondes."
+          say2(m.indexOf("too_fast") > -1 ? "Doucement : patiente quelques secondes."
              : (m.indexOf("post_not_found") > -1 || r.error.code === "23503") ? "Cette actualité n’existe plus."
              : "Impossible de commenter pour le moment.");
           return;
