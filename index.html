@@ -260,13 +260,8 @@ input[type=range]{width:100%;accent-color:var(--blue);height:28px;margin:4px 0 0
 
 /* ---------- commentaires sous les actualités ---------- */
 .like.static{border:3px solid var(--ink);background:var(--paper);font-weight:700;box-shadow:none;cursor:default}
-.comments{margin-top:10px;border:3px solid var(--ink);background:var(--paper)}
-.comments>summary{cursor:pointer;font-weight:700;padding:6px 10px;list-style:none}
-.comments>summary::-webkit-details-marker{display:none}
-.comments>summary::before{content:"▸ "}
-.comments[open]>summary::before{content:"▾ "}
-.comments>summary:focus-visible{outline:4px solid var(--blue);outline-offset:3px}
-.c-body{padding:10px;border-top:3px solid var(--ink);display:flex;flex-direction:column;gap:10px}
+.cmt-toggle[aria-expanded=true]{background:var(--paper)}
+.comments{margin-top:10px;border:3px solid var(--ink);background:var(--paper);padding:10px;display:flex;flex-direction:column;gap:10px}
 .c-list{display:flex;flex-direction:column;gap:8px}
 .c-item{background:var(--white);border:2px solid var(--ink);padding:6px 10px}
 .c-item.mine{background:#f2ffd6}
@@ -1089,12 +1084,14 @@ footer{margin-top:30px;font-size:.9rem;font-weight:700;transform:rotate(-1deg)}
         top.appendChild(rep);
       }
       li.appendChild(el("p", "f-text", r.text));
-      if(likesAvailable){
+      var cm = commentsAvailable ? commentsBlock(r, mine) : null;
+      if(likesAvailable || cm){
         var lr = el("div", "like-row");
-        lr.appendChild(likeButton(r));
+        if(likesAvailable) lr.appendChild(likeButton(r));
+        if(cm) lr.appendChild(cm.toggle);
         li.appendChild(lr);
       }
-      if(commentsAvailable){ li.appendChild(commentsBlock(r, mine)); }
+      if(cm) li.appendChild(cm.panel);
       ul.appendChild(li);
     });
     $("newsMore").hidden = !more;
@@ -1191,25 +1188,40 @@ async function loadNews(){
 
   
   /* ---------- commentaires (repliés sous chaque actualité) ---------- */
-  function commentsLabel(n){ return "💬 Commentaires (" + n + ")"; }
+  // Petit bouton « 💬 N » à côté du like ; le panneau n'apparaît (sous la ligne) qu'au clic.
+  function cmtLabel(btn, n){
+    btn._n = n;
+    btn.textContent = "💬 " + n;
+    btn.setAttribute("aria-label", (btn.getAttribute("aria-expanded") === "true" ? "Masquer" : "Afficher") + " les commentaires (" + n + ")");
+  }
 
   function commentsBlock(post, mine){
-    var det = el("details", "comments");
-    var sum = el("summary", "", commentsLabel(post.comment_count || 0));
-    var body = el("div", "c-body");
+    var tg = el("button", "like cmt-toggle");
+    tg.type = "button";
+    tg.setAttribute("aria-expanded", "false");
+    var panel = el("div", "comments");
+    panel.id = "cm-" + post.id;
+    panel.hidden = true;
+    tg.setAttribute("aria-controls", panel.id);
+    cmtLabel(tg, post.comment_count || 0);
+
     var list = el("div", "c-list");
-    var form = commentForm(post, mine, list, sum);
-    body.appendChild(list); body.appendChild(form);
-    det.appendChild(sum); det.appendChild(body);
+    var form = commentForm(post, mine, list, tg);
+    panel.appendChild(list); panel.appendChild(form);
 
     var started = false, limit = COMMENT_PAGE;
-    function start(){ if(started) return; started = true; loadComments(post, mine, list, sum, limit); }
-    det.addEventListener("toggle", function(){
-      if(det.open){ openComments[post.id] = true; start(); }
-      else { delete openComments[post.id]; started = false; }
-    });
-    if(openComments[post.id]){ det.open = true; start(); }   // reste ouvert après un rafraîchissement du fil
-    return det;
+    function setOpen(open){
+      panel.hidden = !open;
+      tg.setAttribute("aria-expanded", String(open));
+      cmtLabel(tg, tg._n);
+      if(open){
+        openComments[post.id] = true;
+        if(!started){ started = true; loadComments(post, mine, list, tg, limit); }
+      } else { delete openComments[post.id]; started = false; }
+    }
+    tg.addEventListener("click", function(){ setOpen(panel.hidden); });
+    if(openComments[post.id]) setOpen(true);                 // reste ouvert après un rafraîchissement du fil
+    return { toggle: tg, panel: panel };
   }
 
   async function loadComments(post, mine, list, sum, limit){
@@ -1219,7 +1231,7 @@ async function loadNews(){
     if(r.error){ list.appendChild(el("p", "c-note", "Commentaires indisponibles pour le moment.")); return; }
     var rows = r.data || [], more = rows.length > limit;
     if(more) rows = rows.slice(0, limit);
-    if(!more){ post.comment_count = rows.length; sum.textContent = commentsLabel(rows.length); }
+    if(!more){ post.comment_count = rows.length; cmtLabel(sum, rows.length); }
 
     var names = {};
     var ids = [...new Set(rows.map(function(x){ return x.user_id; }))];
@@ -1265,7 +1277,7 @@ async function loadNews(){
     var r = await sb.from("post_comments").delete().eq("id", c.id);
     if(r.error){ sayNews("Suppression impossible."); return; }
     post.comment_count = Math.max(0, (post.comment_count || 0) - 1);
-    sum.textContent = commentsLabel(post.comment_count);
+    cmtLabel(sum, post.comment_count);
     loadComments(post, mine, list, sum, list._limit || limit);
   }
 
@@ -1307,7 +1319,7 @@ async function loadNews(){
         }
         ta.value = ""; delete commentDrafts[post.id]; count.textContent = "0/500";
         post.comment_count = (post.comment_count || 0) + 1;
-        sum.textContent = commentsLabel(post.comment_count);
+        cmtLabel(sum, post.comment_count);
         await loadComments(post, mine, list, sum, Math.min(200, Math.max(list._limit || COMMENT_PAGE, post.comment_count)));
       } finally { btn.disabled = false; }
     });
