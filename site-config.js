@@ -24,8 +24,8 @@ window.SITE = {
   editeurAdresse: "",         // à remplir seulement si editeurAnonyme est false
 
   /* ---- Ne change pas ces valeurs sans mettre à jour les pages légales ---- */
-  dateMaj: "21 novembre 2026",
-  version: "2026-11-21",      // enregistrée avec le compte comme preuve d'acceptation
+  dateMaj: "26 novembre 2026",
+  version: "2026-11-26",      // enregistrée avec le compte comme preuve d'acceptation
   ageMinimum: 15
 };
 
