@@ -383,6 +383,8 @@ footer{margin-top:30px;font-size:.9rem;font-weight:700;transform:rotate(-1deg)}
       var posts = await fetchAll(function(){ return sb.from("posts").select("id,text,created_at").eq("user_id", user.id).order("created_at", { ascending:true }); });
       var likes = [];
       try{ likes = await fetchAll(function(){ return sb.from("post_likes").select("post_id,created_at").eq("user_id", user.id).order("created_at", { ascending:true }); }); }catch(e){}
+      var comments = [];
+      try{ comments = await fetchAll(function(){ return sb.from("post_comments").select("id,post_id,text,created_at").eq("user_id", user.id).order("created_at", { ascending:true }); }); }catch(e){}
       var data = {
         exporte_le: new Date().toISOString(),
         site: SITE.nomSite || "Mon dégoût de MMI",
@@ -394,7 +396,8 @@ footer{margin-top:30px;font-size:.9rem;font-weight:700;transform:rotate(-1deg)}
         profil: pr.data || null,
         journal: journal,
         actualites: posts,
-        likes_actualites: likes
+        likes_actualites: likes,
+        commentaires: comments
       };
       var blob = new Blob([JSON.stringify(data, null, 2)], { type:"application/json" });
       var url = URL.createObjectURL(blob);
