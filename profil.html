@@ -380,11 +380,24 @@ footer{margin-top:30px;font-size:.9rem;font-weight:700;transform:rotate(-1deg)}
     try{
       var pr = await sb.from("profiles").select("*").eq("id", user.id).maybeSingle();
       var journal = await fetchAll(function(){ return sb.from("entries").select("*").eq("user_id", user.id).order("created_at", { ascending:true }); });
-      var posts = await fetchAll(function(){ return sb.from("posts").select("id,text,created_at").eq("user_id", user.id).order("created_at", { ascending:true }); });
+      var posts = await fetchAll(function(){ return sb.from("posts").select("id,text,created_at,club_id").eq("user_id", user.id).order("created_at", { ascending:true }); });
       var likes = [];
       try{ likes = await fetchAll(function(){ return sb.from("post_likes").select("post_id,created_at").eq("user_id", user.id).order("created_at", { ascending:true }); }); }catch(e){}
       var comments = [];
       try{ comments = await fetchAll(function(){ return sb.from("post_comments").select("id,post_id,text,created_at").eq("user_id", user.id).order("created_at", { ascending:true }); }); }catch(e){}
+      var clubsOut = [];
+      try{
+        var cm = await sb.from("club_members").select("club_id,role,level,phrase,joined_at").eq("user_id", user.id);
+        var cids = (cm.data || []).map(function(x){ return x.club_id; }), cinfo = {};
+        if(cids.length){
+          var cc = await sb.from("clubs").select("id,slug,name").in("id", cids);
+          (cc.data || []).forEach(function(x){ cinfo[x.id] = x; });
+        }
+        clubsOut = (cm.data || []).map(function(x){
+          var i = cinfo[x.club_id] || {};
+          return { club_id: x.club_id, club: i.name || null, nom_dans_le_lien: i.slug || null, role: x.role, niveau: x.level, phrase_accroche: x.phrase, rejoint_le: x.joined_at };
+        });
+      }catch(e){}
       var data = {
         exporte_le: new Date().toISOString(),
         site: SITE.nomSite || "Mon dégoût de MMI",
@@ -397,7 +410,8 @@ footer{margin-top:30px;font-size:.9rem;font-weight:700;transform:rotate(-1deg)}
         journal: journal,
         actualites: posts,
         likes_actualites: likes,
-        commentaires: comments
+        commentaires: comments,
+        clubs: clubsOut
       };
       var blob = new Blob([JSON.stringify(data, null, 2)], { type:"application/json" });
       var url = URL.createObjectURL(blob);
