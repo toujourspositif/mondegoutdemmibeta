@@ -823,22 +823,27 @@ footer{margin-top:30px;font-size:.9rem;font-weight:700;transform:rotate(-1deg)}
   }
 
   /* ---------- rendu de la jauge ---------- */
-  var shown = 0, raf;
-  function countTo(target){
-    cancelAnimationFrame(raf);
+  // Compteur animé. UNE seule animation à la fois (jeton) : sinon deux animations qui visent des valeurs
+  // différentes (ex. en passant de MMI à la jauge perso) se contredisent et figent un mauvais chiffre.
+  var shown = 0, countTimer = 0, countToken = 0;
+  function countTo(target, instant){
+    var tok = ++countToken;
+    clearTimeout(countTimer);
     if(target > 100){ shown = target; $("num").textContent = "+∞"; return; }
+    if(instant){ shown = target; $("num").textContent = target; return; }
     (function step(){
-      if(shown === target) return;
+      if(tok !== countToken) return;                       // une animation plus récente a pris le relais
+      if(shown === target){ $("num").textContent = target; return; }
       shown += shown < target ? 1 : -1;
       $("num").textContent = shown;
-      raf = requestAnimationFrame(function(){ setTimeout(step, 12); });
+      countTimer = setTimeout(step, 12);
     })();
   }
   // Couleur du liquide : lagon attirant jusqu'à 20 %, glisse vers le vert toxique à 40 %.
   var COOL  = { top:[138,245,228], bot:[53,198,216] };
   var SLIME = { top:[141,255,46],  bot:[79,196,0] };
   function mixRGB(a, b, t){ return "rgb(" + a.map(function(v, i){ return Math.round(v + (b[i] - v) * t); }).join(",") + ")"; }
-  function renderGauge(){
+  function renderGauge(instant){
     var lv = state.level, inf = lv > 100;
     var t = Math.max(0, Math.min(1, (Math.min(lv, 100) - 20) / 20));   // 0 jusqu'à 20 %, 1 à partir de 40 %
     $("tubeBox").style.setProperty("--liq-top", mixRGB(COOL.top, SLIME.top, t));
@@ -846,7 +851,7 @@ footer{margin-top:30px;font-size:.9rem;font-weight:700;transform:rotate(-1deg)}
     $("tubeBox").classList.toggle("bloom", lv <= 20);
     $("liquid").style.height = Math.min(lv, 100) + "%";
     $("mood").textContent = moodFor(lv);
-    countTo(lv);
+    countTo(lv, instant);
     $("score").classList.toggle("inf-on", inf);
     $("tubeBox").classList.toggle("shake", lv >= 100);
     $("tubeBox").classList.toggle("inf", inf);
@@ -1040,7 +1045,7 @@ footer{margin-top:30px;font-size:.9rem;font-weight:700;transform:rotate(-1deg)}
     });
   }
 
-  function renderAll(){ renderGauge(); renderChart(); renderHistory(); }
+  function renderAll(instant){ renderGauge(instant); renderChart(); renderHistory(); }
 
   /* ---------- actions sur la jauge ---------- */
   function persistLevel(){
@@ -1772,7 +1777,7 @@ if(r.error || !r.data || !r.data.success){
       state = { level: myProfile ? clamp(myProfile.level) : 0, entries: [] };
     }
     applyContextUI();
-    renderAll();
+    renderAll(true);                   // changement d'espace : on affiche tout de suite le bon chiffre
     if(!user) return;
     var q = sb.from("entries").select("id,text,delta,level,created_at").order("created_at", { ascending:true }).limit(500);
     var er = await (club ? q.eq("club_id", club.id) : q.is("club_id", null));
@@ -1974,7 +1979,7 @@ if(r.error || !r.data || !r.data.success){
         setTimeout(afterLogin, 0);        // pas d'await dans ce callback
       } else if(!u && user){
         user = null; myProfile = null; myClubs = []; ctx = null; ctxToken++; pendingPersist = null;
-        state = loadGuest(); showGuestUI(); renderAll();
+        state = loadGuest(); showGuestUI(); renderAll(true);
       }
     });
   }
