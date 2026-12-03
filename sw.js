@@ -1,4 +1,4 @@
-const CACHE_NAME = "degout-mmi-pwa-v8";
+const CACHE_NAME = "degout-mmi-pwa-v9";
 
 const APP_SHELL = [
   "./",
